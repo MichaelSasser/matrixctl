@@ -783,4 +783,40 @@ def test_sanitize_room_identifier_6() -> None:
     # Cleanup - None
 
 
+def test_sanitize_mxc() -> None:
+    """Trim valid media URIs and distinguish missing from invalid input."""
+    uri = "mxc://example.org/media123"
+    assert sanitizers.sanitize_mxc(f" {uri} ") == uri
+    assert sanitizers.sanitize_mxc("https://example.org/media123") is False
+    assert sanitizers.sanitize_mxc(None) is None
+
+
+def test_sanitize_sequence_empty() -> None:
+    """Return no result when the caller supplied no media URIs."""
+    assert sanitizers.sanitize_sequence(sanitizers.sanitize_mxc, None) is None
+    assert sanitizers.sanitize_sequence(sanitizers.sanitize_mxc, []) is None
+
+
+def test_sanitize_sequence_invalid_item() -> None:
+    """Reject the entire sequence rather than returning a partial result."""
+    uris = ["mxc://example.org/first", "invalid", "mxc://example.org/last"]
+    assert sanitizers.sanitize_sequence(sanitizers.sanitize_mxc, uris) is False
+
+
+def test_sanitize_sequence_room_aliases() -> None:
+    """Resolve room aliases without dropping duplicates or changing order."""
+    aliases = {"lobby": "!lobby:example.org"}
+    rooms = ["lobby", " !other:example.org ", "lobby"]
+    result = sanitizers.sanitize_sequence(
+        sanitizers.sanitize_room_identifier,
+        rooms,
+        fn_alias=aliases.get,
+    )
+    assert result == (
+        "!lobby:example.org",
+        "!other:example.org",
+        "!lobby:example.org",
+    )
+
+
 # vim: set ft=python :
